@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO</title>
+<style>
+:root{color-scheme:light;--paper:#eef3fb;--rule:#c9d7ee;--ink:#1b2440;--x:#2447d8;--o:#d6334c;--mark:#ffe36e}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#173a32;--rule:#27524a;--ink:#f1f4e8;--x:#8fd3ff;--o:#ffa3a3;--mark:#6b6420}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--ink);
+ font-family:"Comic Sans MS","Chalkboard SE","Comic Neue",cursive;background-color:var(--paper);
+ background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);background-size:28px 28px}
+main{width:min(360px,100%);text-align:center}
+h1{font-size:3rem;margin-bottom:12px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--paper);border:2px solid var(--ink);border-radius:8px}
+button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.row{display:flex;gap:8px;justify-content:center;margin:12px 0}
+.row button{padding:8px 14px}
+.row button[aria-pressed="true"]{background:var(--mark)}
+#status{font-size:1.3rem;min-height:1.8em}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--ink);border:4px solid var(--paper)}
+.cell{aspect-ratio:1;border:0;border-radius:0;font-size:4rem;line-height:1}
+.cell.X{color:var(--x)}
+.cell.O{color:var(--o)}
+.cell.win{background:var(--mark)}
+</style>
+</head>
+<body>
+<main>
+ <h1>XOXO</h1>
+ <div class="row">
+  <button id="two" aria-pressed="true">2 players</button>
+  <button id="cpu" aria-pressed="false">Vs computer</button>
+ </div>
+ <p id="status" aria-live="polite"></p>
+ <div id="board"></div>
+ <p id="score" class="row"></p>
+ <div class="row">
+  <button id="again">New round</button>
+  <button id="reset">Reset score</button>
+ </div>
+</main>
+<script>
+const WINS=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $=id=>document.getElementById(id);
+let board,turn,over,timer,vsCpu=false,score={X:0,O:0,Draw:0};
+
+const cells=Array.from({length:9},(_,i)=>{
+  const b=document.createElement('button');
+  b.onclick=()=>{ if(!(vsCpu&&turn==='O')) play(i); };
+  $('board').appendChild(b);
+  return b;
+});
+
+const winLine=b=>WINS.find(([a,c,d])=>b[a]&&b[a]===b[c]&&b[a]===b[d]);
+
+function render(){
+  const line=winLine(board);
+  cells.forEach((c,i)=>{
+    c.textContent=board[i];
+    c.className='cell '+board[i]+(line&&line.includes(i)?' win':'');
+    c.setAttribute('aria-label',`Cell ${i+1}: ${board[i]||'empty'}`);
+  });
+  $('status').textContent=line?`${board[line[0]]} wins!`:over?"It's a draw":`${turn}'s turn`;
+  $('score').textContent=`X: ${score.X}   |   O: ${score.O}   |   Draws: ${score.Draw}`;
+}
+
+function play(i){
+  if(over||board[i])return;
+  board[i]=turn;
+  if(winLine(board)){over=true;score[turn]++;}
+  else if(board.every(Boolean)){over=true;score.Draw++;}
+  else turn=turn==='X'?'O':'X';
+  render();
+  if(vsCpu&&!over&&turn==='O') timer=setTimeout(cpuMove,400);
+}
+
+// Computer: win if possible, else block, else centre, else random
+function cpuMove(){
+  const free=board.map((v,i)=>v?null:i).filter(i=>i!==null);
+  const finish=p=>free.find(i=>{const t=[...board];t[i]=p;return winLine(t);});
+  let m=finish('O')??finish('X');
+  if(m===undefined) m=free.includes(4)?4:free[Math.floor(Math.random()*free.length)];
+  play(m);
+}
+
+function newRound(){
+  clearTimeout(timer);
+  board=Array(9).fill('');turn='X';over=false;render();
+}
+function resetScore(){score={X:0,O:0,Draw:0};newRound();}
+function setMode(cpu){
+  vsCpu=cpu;
+  $('cpu').setAttribute('aria-pressed',cpu);
+  $('two').setAttribute('aria-pressed',!cpu);
+  resetScore();
+}
+ 
+$('two').onclick=()=>setMode(false);
+$('cpu').onclick=()=>setMode(true);
+$('again').onclick=newRound;
+$('reset').onclick=resetScore;
+newRound();
+</script>
+</body>
+</html>
